@@ -1,93 +1,42 @@
-from fastapi import Depends, FastAPI
-from sqlalchemy.orm import Session
-from data.database import Base, engine, SessionLocal
-from model.models import Movie, Link, Tag, Rating
-from importDataCSV import CsvImporter
 
+from fastapi import FastAPI
+from database import get_all_results, get_result, DB_PATH
 
-Base.metadata.create_all(bind=engine)
-
-importer = CsvImporter()
-importer.import_all()
-
-# API
 app = FastAPI()
 
 
-# Funkcja udostępniająca połączenie z bazą danych
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
-
-# strona główna
 @app.get("/")
-# funkcja dla strony głównej
 def home():
-    # wyświetlenie tekstu
-    return {"hello": "world"}
+    return {"message": "API YOLO działa"}
 
 
-# strona wyświetlająca dane o filmach
-@app.get("/movies")
-def Movies(db: Session = Depends(get_db)):
-    movies = db.query(Movie).all()
+# Wyświetlenie wszystkich danych zapisanych w bazie
+@app.get("/results")
+def get_all_task_results():
+    results = get_all_results()
 
-    return [
-        {
-            "movieId": movie.movieID,
-            "title": movie.title,
-            "genres": movie.genres
+    return {
+        "baza_danych": DB_PATH,
+        "count": len(results),
+        "results": results
+    }
+
+
+# Wyświetlenie konkretnego rekordu po ID
+@app.get("/result/{task_id}")
+def get_task_result(task_id: str):
+    result = get_result(task_id)
+
+    if result is None:
+        return {
+            "id": task_id,
+            "status": "NOT_FOUND"
         }
-        for movie in movies
-    ]
 
-
-# strona wyświetlająca linki
-@app.get("/links")
-# funkcja wyświetlająca linki
-def Links(db: Session = Depends(get_db)):
-    links = db.query(Link).all()
-    return [
-        {
-            "movieId": link.movieId,
-            "imdbId": link.imdbId,
-            "tmdbId": link.tmdbId
-        }
-        for link in links
-    ]
-
-
-# strona wyświetlająca oceny filmów
-@app.get("/ratings")
-# funkcja wyświetlająca oceny filmów
-def Ratings(db: Session = Depends(get_db)):
-    ratings = db.query(Rating).all()
-    return [
-        {
-            "userId": rating.userId,
-            "movieId": rating.movieId,
-            "rating": rating.rating,
-            "timestamp": rating.timestamp
-        }
-        for rating in ratings
-    ]
-
-
-# strona wyświetlająca tagi o filmach
-@app.get("/tags")
-# funkcja wyświetlająca tagi o filmów
-def Tags(db: Session = Depends(get_db)):
-    tags = db.query(Tag).all()
-    return [
-        {
-            "userId": tag.userId,
-            "movieId": tag.movieId,
-            "tag": tag.tag,
-            "timestamp": tag.timestamp
-        }
-        for tag in tags
-    ]
+    return {
+        "id": result["id"],
+        "status": "COMPLETED",
+        "nazwa": result["nazwa"],
+        "liczba_osob": result["liczba_osob"],
+        "folder": result["folder"]
+    }
